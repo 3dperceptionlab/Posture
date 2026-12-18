@@ -1,159 +1,148 @@
-# POSTURE Data Processing and Dashboard Module
+# POSTURE · Local USB video recorder
 
-Reusable server module for collecting, storing, processing and visualising human pose, robot and workstation data in human–robot collaboration studies. It provides an HTTP API, preliminary ergonomic indicators, a browser dashboard and an optional GPU video processing service.
+The `Grabacion` branch isolates the multi-camera recorder from the POSTURE
+dashboard. Run a small local Python server, open the web interface, select USB
+cameras and save one video per camera. No Docker, database, GPU, Node.js, pip
+packages, pose estimation or metric computation is required.
 
-Developed within **POSTURE**, supported through an **ARISE open call**. ARISE is co-funded by the European Union's **Horizon Europe** programme under grant agreement **101135784**. See [Funding and acknowledgements](#funding-and-acknowledgements).
+The complete processing/dashboard module remains on `Server-Dashboard`.
+The interface is in Spanish; project documentation is in English.
 
-## Role in the POSTURE system
+## Start on Windows
 
-The HMI and ROS modules manage operator identity, profiles and equipment control. This module records their observations and workpiece iterations, processes requested analyses, and exposes results for review. It also works independently with uploaded videos, a browser camera or synthetic laboratory data.
+1. Install **Python 3.10 or newer**, including the Python launcher or PATH option.
+2. Clone this branch, or download its source ZIP and extract it:
 
-```mermaid
-flowchart LR
-    H[HMI module] --> R[ROS and equipment control module]
-    R -->|HTTP: shifts, iterations, pose, images, video| A[Acquisition API]
-    U[Browser or uploaded video] --> A
-    subgraph M[Data Processing and Dashboard Module]
-        A --> D[(Persistent storage)]
-        D --> W[Metrics and optional GPU processing]
-        W --> D
-        D --> V[Dashboard and exports]
-        W --> F[Orion-LD and QuantumLeap]
-    end
+   ```powershell
+   git clone --branch Grabacion --single-branch https://github.com/3dperceptionlab/Posture.git
+   cd Posture
+   ```
+
+3. Double-click **`start_windows.bat`**. Keep the console window open.
+4. Open **http://localhost:8765** in **Chrome or Edge** on the same Windows PC as
+   the USB cameras. The launcher opens the default browser automatically; copy
+   the address into Chrome/Edge if a different browser is configured.
+
+Nothing needs to be installed in a Python environment. You can also use an
+existing environment and run:
+
+```powershell
+python recorder.py
 ```
 
-The ROS workspace is on the repository's `main` branch; this module is on `Server-Dashboard`. No ROS installation is required on the server. See [Module specification](docs/MODULE.md) for responsibilities, interfaces and lifecycle.
+To choose another local destination, including a path containing spaces:
 
-## Requirements
-
-- Docker Engine with Docker Compose v2, and permission to run Docker.
-- Internet access for the initial image build and model download.
-- For video pose estimation: an NVIDIA GPU, compatible driver and NVIDIA Container Toolkit. ROS ingestion and CPU ergonomic calculations do not require a GPU.
-- A current browser; client camera access requires HTTPS or `localhost`.
-
-The target deployment class is 8 CPU cores, 32 GB RAM and an RTX 4050-class GPU. GPU processing has been exercised on an RTX 4090; performance on smaller devices must be measured. Host Python and Node.js are not required.
-
-## Quick start
-
-Clone this branch into any directory:
-
-```bash
-git clone --branch Server-Dashboard <repository-url> posture-data-dashboard
-cd posture-data-dashboard
-cp .env.example .env
-chmod 600 .env
+```powershell
+py -3 recorder.py --output "D:\POSTURE recordings"
 ```
 
-Edit `.env` before starting:
+Other options:
 
-1. Replace `POSTURE_ADMIN_PASSWORD` and `POSTURE_INGEST_TOKEN` with separate random values. Generate them with `openssl rand -hex 20` and `openssl rand -hex 32`, respectively.
-2. Keep `POSTURE_AUTH_MODE=strict` for authenticated access. Use `development` when anonymous administrator access is intended for integration testing.
-3. Set `POSTURE_TLS_HOST` to the hostname/IP used by clients; `localhost` is suitable for a browser on the server itself. `POSTURE_TLS_EXTRA_HOST` supplies another certificate name/address.
-4. Set `POSTURE_GPU_DEVICE` to the NVIDIA device index or UUID.
-
-```bash
-./launch_docker
+```powershell
+py -3 recorder.py --port 8766 --no-browser
 ```
 
-| Interface | Local URL |
-| --- | --- |
-| Dashboard | `http://localhost:8080/` |
-| ROS acquisition view | `http://localhost:8080/#real` |
-| Video and camera laboratory | `http://localhost:8080/#vision` |
-| Interactive API documentation | `http://localhost:8080/api/docs` |
-| OpenAPI | `http://localhost:8080/openapi.json` |
-| Health check | `http://localhost:8080/healthz` |
+`start_windows.bat` forwards the same arguments. On Linux/macOS, use
+`python3 recorder.py` or `./start.sh`.
 
-For remote clients, replace `localhost` with your server address. HTTPS uses port `8443` by default. See [Camera access and HTTPS](docs/CAMERA_HTTPS.md) for certificate trust or an SSH tunnel. Current dashboard labels are in Spanish; this documentation uses their English equivalents and route names.
+## Record
 
-If `.env` is absent, `launch_docker` generates random credentials and writes initial administrator details to `.runtime/admin-credentials.txt`. When supplying `.env` yourself, use the credentials you configured. The initial password variable creates the account only if it does not exist; later password changes are managed by the application.
+1. Connect the cameras. Press **Detectar cámaras** and grant camera permission.
+   Windows camera privacy settings must allow desktop applications/browser use.
+2. Select a different USB source in each camera card. **Añadir cámara** adds
+   another view; devices containing `webcam` in their label are preferred.
+   The interface supports 1–16 cameras; practical capacity depends on USB
+   controllers, bandwidth, CPU and browser encoder resources.
+3. Enter a session name, optional operator identifier and optional table height.
+4. Set the requested resolution/FPS and press **Abrir cámaras**. Each preview
+   reports the resolution/rate actually negotiated by the device.
+5. Press **Grabar todas**. All recorder start commands run in the same browser
+   event-loop turn. The red recording indicator and elapsed clock confirm capture.
+6. Press **Detener y guardar**. All stop commands are issued before waiting for
+   uploads. Wait for **Grabación guardada** before closing the page or Python.
 
-### Without GPU processing
+There is **no audio**. Captured streams are encoded directly with MediaRecorder;
+no overlays, resizing, inference or transcoding are applied by the server.
+The preferred format is **WebM/VP8**, with browser-supported WebM/VP9 or MP4
+fallbacks. Installing FFmpeg is not necessary. A `.webm` file is a regular video
+that can later be imported into the full POSTURE vision laboratory. MP4 is not
+forced, and a filename extension is never changed to simulate conversion.
 
-After preparing `.env`, start only the API, CPU worker, storage and FIWARE services:
+**USB cameras are not hardware synchronized.** Start/stop command offsets are
+saved in milliseconds in the manifest; these are command timings, not exposure
+times or proof of frame alignment. Video timestamps remain those produced by
+the browser's encoder. Actual frame rates can vary during recording.
 
-```bash
-docker compose up -d --build api worker mongo orion crate quantumleap https
-./launch_docker certificate
+## Local folder hierarchy
+
+Default destination: `recordings/` beside `recorder.py`, independent of the
+terminal's starting directory. An example session is:
+
+```text
+recordings/
+  2026-12-18/
+    p-operator-01/
+      10-30-15-123_p-piece-finishing_a1b2c3d4/
+        session.json
+        camera-01_p-front.webm
+        camera-02_p-side.webm
 ```
 
-ROS acquisition, storage, the dashboard and metrics from received poses work without `vision`. Video pose estimation requires that service.
+Date and time in folder names use the recording PC's local timezone. The JSON
+contains UTC creation/start/end dates, operator, table height, camera labels,
+requested container, actual initial device settings, byte counts, durations,
+command timing offsets and any errors. User-provided names are converted to
+Windows-safe folder/file components; the original labels stay in JSON. Repeated
+names create distinct sessions and do not overwrite existing recordings.
 
-## Authentication and configuration
+**Grabaciones guardadas** lists the latest 200 sessions, with per-camera video
+playback/download and the session metadata. On Windows, **Abrir carpeta** opens
+that session in Explorer. Files are independent of this list and can be copied
+directly from the destination directory. There is no automatic deletion.
 
-Configuration is supplied through `.env`; see [.env.example](.env.example) and [Module configuration](docs/MODULE.md#configuration).
+The local Python process writes the files on its own computer. Open the page on
+that same PC. The server binds to `127.0.0.1`; `localhost` provides the browser's
+secure context for USB camera access without certificates. Serving it on an
+ordinary remote HTTP hostname will not provide that camera context.
 
-- `strict` is the default. Web accounts use an HttpOnly session cookie; ROS uses `POSTURE_INGEST_TOKEN` as a Bearer token.
-- `development` accepts requests without credentials as the `development` administrator. The dashboard, startup logs and response headers display warnings. Incorrect/expired credentials are still rejected.
-- Apply an authentication mode change with `docker compose up -d --no-build api`.
+## Interrupted saves
 
-See [ROS authentication](docs/ROS_API.md#authentication). Credentials, runtime data, recordings and backups are excluded from source control. Database ports are private to the Compose network.
+Videos stream to disk in small blocks while recording. A `*.webm.part` (or
+`*.mp4.part`) file is renamed to its final filename only after its byte count
+is verified during finalization. Retried blocks are checked against previously
+written bytes to avoid duplicate content.
 
-## Features
+If the connection or disk write fails, capture stops for all cameras. Keep the
+page open, resolve the issue and press **Reintentar guardado**. Unsent chunks
+remain in browser memory until a successful retry; reloading the page loses
+those unsent chunks. A growing upload backlog also stops capture to limit memory
+use. No browser application can preserve unsent data after a forced browser exit.
 
-- Durable, idempotent acquisition of pose, robot/tool and table observations.
-- Shifts and workpiece iterations with numeric IDs, operator snapshots, action logs, labels and configurable pre/post-shift questionnaires.
-- Matching pose/JPEG samples and resumable full MP4 uploads.
-- Independent processing policies for ROS acquisition and browser laboratory capture; initial defaults are manual.
-- Preliminary RULA/REBA calculations with angles, components, context, assumptions and version provenance.
-- Optional YOLOX/RTMW GPU inference from files or browser camera recordings; synchronised playback and CSV/JSON exports.
-- Administrator/viewer accounts, retained study images, diagnostics and background deletion.
-- Laboratory profiles with a provisional stature-based table-height rule, revisions and synthetic data.
+Disconnecting a camera stops the group and records a partial session rather
+than silently dropping that view. On a Python restart, unfinished sessions are
+marked **Interrumpida**, and existing `.part` files remain on disk. Such truncated
+files may need external container repair and are not presented as complete
+videos. Completed sessions and originals are never removed by recovery.
 
-**RULA/REBA outputs are preliminary research indicators**, not a validated occupational or clinical assessment. SMPL and monocular 3D reconstruction are not implemented. See [Ergonomic methods](docs/ERGONOMICS.md).
+## Verification
 
-## Services and persistence
+Storage and HTTP tests use only the Python standard library:
 
-| Service | Responsibility | Persistence |
-| --- | --- | --- |
-| `api` | FastAPI, authentication, acquisition and static dashboard | MongoDB and media volume |
-| `worker` | CPU metrics, archival, publication/retries and deletion | Durable MongoDB state |
-| `vision` | Optional CUDA YOLOX/RTMW inference and video jobs | MongoDB, media and `data/vision/` |
-| `exports` | CPU rendering of stored skeletons and background ZIP exports | MongoDB queue and `data/vision/exports/` |
-| `https` | Caddy and local TLS certificates | `caddy_data`, `caddy_config` volumes |
-| `mongo` | Application database and separate broker databases | `mongo` volume |
-| `orion` | Orion-LD 1.12.0, NGSI-LD context | MongoDB |
-| `quantumleap` | QuantumLeap 1.0.0, notification history | CrateDB tables |
-| `crate` | CrateDB 5.10.16, canonical JSON and FIWARE series | `crate` volume |
-
-Compose prefixes network/volume names with its project name (`posture` by default). HTTP/HTTPS expose `8080`/`8443`; other services remain internal. Dashboard and Swagger assets are served locally. Dependencies are pinned in `requirements.lock`, `requirements-vision.txt` and the Dockerfiles.
-
-Reception is acknowledged after a journaled MongoDB write. Workers archive originals in CrateDB and publish context to Orion-LD; its subscription forwards notifications to QuantumLeap. `202 Accepted` does not mean analysis or archival has completed. Use job/record status and diagnostics to track later stages. For reproducible counts, use uniquely identified originals; repeated FIWARE notifications may create extra time-series rows.
-
-## Operation and verification
-
-```bash
-./launch_docker status
-./launch_docker logs worker
-./launch_docker stop
-./launch_docker up
-./launch_docker down
-./backup_docker
-./launch_docker test
+```powershell
+py -3 -m unittest discover -s tests -v
 ```
 
-`stop` and `down` preserve data. Backups contain credentials and study data and belong outside public source control. See [Backup and restore](docs/MODULE.md#backup-and-restore). Integration checks require a dedicated test deployment in strict mode; see [Verification](docs/VERIFICATION.md).
+See [verification notes](docs/VERIFICATION.md) for software checks and hardware
+limits. The local API is documented in [docs/API.md](docs/API.md).
 
-## Documentation
+Recordings, temporary files, local environments and `.env` files are ignored by
+Git. With a custom `--output` directory inside the checkout, keep it under
+`recordings/` or `data/`, or add that directory to `.gitignore` before committing.
+Do not run two recorder processes against the same output directory.
 
-| Document | Purpose |
-| --- | --- |
-| [Module specification](docs/MODULE.md) | Boundaries, inputs/outputs, configuration and operation |
-| [HMI/ROS API](docs/ROS_API.md) | Current shift/iteration contract 1.0 |
-| [OpenAPI](docs/ros/openapi.json) / [sample schema](docs/ros/sample.schema.json) | Machine-readable references |
-| [ROS client and fixtures](examples/ros/) | Python HTTP client and synthetic examples |
-| [Laboratory and legacy API](docs/API.md) | Sessions, profiles, telemetry and vision endpoints |
-| [Vision laboratory](docs/VISION_LAB.md) | Capture modes, GPU processing and playback |
-| [Laboratory comparisons](docs/LABORATORY_ANALYSIS.md) | Table heights, operator filters, score distributions and CSV |
-| [Camera and HTTPS](docs/CAMERA_HTTPS.md) | Local CA, browser trust and SSH |
-| [Ergonomic methods](docs/ERGONOMICS.md) | Scoring, provenance and limitations |
-| [Legacy contract](docs/LEGACY_ROS_CONTRACT.md) | Archived v0.1 conventions and design proposal |
-| [Verification](docs/VERIFICATION.md) | Recorded checks and reproducibility limits |
+## Funding
 
-## Funding and acknowledgements
-
-<img src="backend/static/branding/eu-emblem.png" alt="European Union emblem" width="90">
-
-**Co-funded by the European Union.** POSTURE receives support through the ARISE open-call programme. ARISE is funded under Horizon Europe, grant agreement **101135784**. This identifier refers to the parent ARISE project.
-
-References: [ARISE](https://arise-middleware.eu/), [European Commission CORDIS record](https://cordis.europa.eu/project/id/101135784). See [branding provenance](backend/static/branding/README.md). Third-party software/model terms remain those of their providers; see [vision provenance](docs/VISION_LAB.md#engine-and-provenance) and the bundled Swagger UI licence.
+POSTURE receives support through an ARISE open call. ARISE is co-funded by the
+European Union's Horizon Europe programme, grant agreement **101135784**. The EU
+funding acknowledgement is retained in the recorder footer. Asset provenance is
+in [static/branding/README.md](static/branding/README.md).

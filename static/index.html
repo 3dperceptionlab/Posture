@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#143f3a">
+  <title>POSTURE · Grabación USB</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="/"><span class="brandmark">P</span><strong>POSTURE <small>GRABACIÓN USB</small></strong></a><span class="local-badge">Guardado local</span></header>
+  <main>
+    <div class="page-head"><h1>Grabación multicámara</h1><div class="actions"><button id="detect" type="button">Detectar cámaras</button><button id="add-camera" type="button">Añadir cámara</button><button id="open-cameras" type="button">Abrir cámaras</button></div></div>
+    <p id="message" class="message" role="status" aria-live="polite">Conectando con el grabador local…</p>
+    <section class="panel session-settings" aria-label="Datos de la grabación">
+      <label>Nombre de la sesión<input id="session-name" maxlength="120" placeholder="Ej. Acabado de pieza"></label>
+      <label>Operario<input id="operator" maxlength="120" placeholder="Nombre o identificador"></label>
+      <label>Altura de mesa (cm)<input id="table-height" type="number" min="20" max="200" step="1" placeholder="Sin definir"></label>
+      <label>Resolución solicitada<select id="resolution"><option value="1920x1080">1920 × 1080</option><option value="1280x720">1280 × 720</option><option value="640x480">640 × 480</option></select></label>
+      <label>Fotogramas por segundo<select id="fps"><option value="25">25 fps</option><option value="30">30 fps</option><option value="15">15 fps</option></select></label>
+    </section>
+    <div class="record-toolbar panel"><div class="record-status"><span id="record-dot" class="record-dot" hidden></span><strong id="record-state">Preparado</strong><time id="elapsed">00:00</time><span id="transfer-status"></span></div><div class="actions"><button id="record" class="primary" disabled>Grabar todas</button><button id="stop" class="danger" disabled>Detener y guardar</button><button id="retry" hidden>Reintentar guardado</button><button id="close-cameras" disabled>Cerrar cámaras</button></div></div>
+    <section id="cameras" class="camera-grid" aria-label="Cámaras USB"></section>
+    <section class="panel destination"><h2>Carpeta de destino</h2><code id="output-directory">…</code><p><span id="disk-free"></span> · Fecha / operario / sesión / un vídeo por cámara</p><p id="current-folder" hidden></p></section>
+    <section class="panel history"><div class="section-head"><h2>Grabaciones guardadas</h2><button id="refresh-history">Actualizar</button></div><div id="sessions"><p class="muted">Cargando grabaciones…</p></div></section>
+  </main>
+  <footer><div class="funding"><img src="/branding/eu-emblem.png" alt="Emblema de la Unión Europea" width="65" height="44"><span>Cofinanciado por<br>la Unión Europea</span></div><p>Horizonte Europa · ARISE<br><span>POSTURE recibe financiación a través de la convocatoria abierta de ARISE, convenio n.º 101135784.</span></p></footer>
+</body>
+</html>
